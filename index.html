@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lunch Weekly Stable</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#1e1f26;
+color:white;
+}
+
+.page{display:none;padding:20px;}
+.page.active{display:block;}
+
+.card{
+max-width:900px;
+margin:auto;
+background:#2a2c36;
+padding:20px;
+border-radius:12px;
+}
+
+input,select,button{
+width:100%;
+padding:12px;
+margin-top:10px;
+border-radius:8px;
+border:none;
+font-size:16px;
+}
+
+button{
+background:#6c5ce7;
+color:white;
+cursor:pointer;
+}
+
+.nav{
+display:flex;
+flex-wrap:wrap;
+}
+
+.nav button{
+flex:1;
+min-width:45%;
+margin:5px;
+}
+
+.menu-item{
+display:flex;
+justify-content:space-between;
+align-items:center;
+background:#111;
+padding:8px;
+margin-top:6px;
+border-radius:6px;
+}
+
+.box{
+background:#111;
+padding:10px;
+margin-top:10px;
+border-radius:6px;
+min-height:40px;
+}
+
+#qr{
+display:flex;
+justify-content:center;
+margin-top:10px;
+}
+
+@media(max-width:768px){
+.nav button{min-width:100%;}
+.card{width:95%;}
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN / REGISTER -->
+<div id="auth" class="page active">
+<div class="card">
+
+<h2>🍱 Lunch Weekly</h2>
+
+<input id="user" placeholder="帳號">
+<input id="pass" type="password" placeholder="密碼">
+
+<button onclick="register()">註冊</button>
+<button onclick="login()">登入</button>
+
+</div>
+</div>
+
+<!-- HOME -->
+<div id="home" class="page">
+<div class="card">
+
+<h2>🏠 主頁</h2>
+
+<div class="nav">
+<button onclick="go('order')">📦 訂餐</button>
+<button onclick="go('ai')">🤖 AI</button>
+<button onclick="go('chat')">💬 聊天</button>
+<button onclick="go('profile')">👤 個人</button>
+<button onclick="logout()">登出</button>
+</div>
+
+</div>
+</div>
+
+<!-- ORDER -->
+<div id="order" class="page">
+<div class="card">
+
+<h2>📦 訂餐系統</h2>
+
+<select id="store" onchange="renderMenu()">
+<option value="">選店家</option>
+<option value="a">雞肉飯</option>
+<option value="b">牛肉麵</option>
+<option value="c">義大利麵</option>
+</select>
+
+<div id="menu"></div>
+
+<input id="contact" placeholder="聯絡方式">
+
+<select id="pay">
+<option value="">付款方式</option>
+<option>LINE Pay</option>
+<option>信用卡</option>
+<option>現金</option>
+</select>
+
+<button onclick="order()">送出訂單</button>
+
+<div class="box" id="orderInfo"></div>
+<div id="qr"></div>
+
+<button onclick="go('home')">⬅ 返回</button>
+
+</div>
+</div>
+
+<!-- AI -->
+<div id="ai" class="page">
+<div class="card">
+
+<h2>🤖 AI推薦</h2>
+
+<button onclick="ai()">AI推薦</button>
+<div class="box" id="aiBox"></div>
+
+<button onclick="go('home')">⬅ 返回</button>
+
+</div>
+</div>
+
+<!-- CHAT -->
+<div id="chat" class="page">
+<div class="card">
+
+<h2>💬 聊天室</h2>
+
+<div class="box" id="chatBox"></div>
+
+<input id="chatInput">
+<button onclick="chat()">送出</button>
+
+<button onclick="go('home')">⬅ 返回</button>
+
+</div>
+</div>
+
+<!-- PROFILE -->
+<div id="profile" class="page">
+<div class="card">
+
+<h2>👤 個人檔案</h2>
+
+<div class="box" id="profileBox"></div>
+
+<h3>📦 訂單紀錄</h3>
+<div class="box" id="historyBox"></div>
+
+<button onclick="go('home')">⬅ 返回</button>
+
+</div>
+</div>
+
+<script>
+
+/* ================= STATE ================= */
+let user="";
+let orders=[];
+
+/* ================= REGISTER ================= */
+function register(){
+let u=document.getElementById("user").value;
+let p=document.getElementById("pass").value;
+
+if(!u||!p) return alert("請輸入帳密");
+
+localStorage.setItem("u_"+u,p);
+alert("註冊成功");
+}
+
+/* ================= LOGIN ================= */
+function login(){
+let u=document.getElementById("user").value;
+let p=document.getElementById("pass").value;
+
+if(localStorage.getItem("u_"+u)!==p){
+alert("登入失敗");
+return;
+}
+
+user=u;
+go("home");
+renderAll();
+}
+
+/* ================= LOGOUT ================= */
+function logout(){
+user="";
+go("auth");
+}
+
+/* ================= MENU ================= */
+const menus={
+a:[{name:"雞腿飯",price:95},{name:"滷蛋",price:15}],
+b:[{name:"牛肉麵",price:130},{name:"小菜",price:50}],
+c:[{name:"義大利麵",price:120},{name:"炸雞",price:90}]
+};
+
+function renderMenu(){
+let s=document.getElementById("store").value;
+let box=document.getElementById("menu");
+
+box.innerHTML="";
+if(!s) return;
+
+menus[s].forEach(m=>{
+box.innerHTML+=`
+<div class="menu-item">
+<div>${m.name}<br>NT$${m.price}</div>
+<input type="number" min="0" value="0"
+data-name="${m.name}"
+data-price="${m.price}">
+</div>
+`;
+});
+}
+
+/* ================= ORDER ================= */
+function order(){
+
+let inputs=document.querySelectorAll("#menu input");
+
+let total=0;
+let items=[];
+
+inputs.forEach(i=>{
+let q=+i.value;
+if(q>0){
+total+=q*i.dataset.price;
+items.push(i.dataset.name+" x"+q);
+}
+});
+
+if(items.length===0) return alert("未選餐");
+
+let id="LW-"+Date.now();
+
+/* SAVE */
+orders.push({id,items,total});
+
+/* QR */
+document.getElementById("qr").innerHTML="";
+new QRCode(document.getElementById("qr"),{
+text:id,
+width:150,
+height:150
+});
+
+/* SHOW */
+document.getElementById("orderInfo").innerHTML=
+"📦 訂單編號："+id+"<br>💰 "+total;
+
+renderAll();
+alert("訂單成功！");
+}
+
+/* ================= AI ================= */
+function ai(){
+document.getElementById("aiBox").innerHTML=
+"💡 建議：今天適合吃熱食 / 飯類";
+}
+
+/* ================= CHAT ================= */
+function chat(){
+let m=document.getElementById("chatInput").value;
+if(!m) return;
+
+document.getElementById("chatBox").innerHTML+=user+": "+m+"<br>";
+document.getElementById("chatInput").value="";
+}
+
+/* ================= RENDER ================= */
+function renderAll(){
+
+document.getElementById("profileBox").innerHTML=
+"使用者："+user+"<br>訂單數："+orders.length;
+
+document.getElementById("historyBox").innerHTML=
+orders.map(o=>
+"🍱 "+o.id+" | "+o.items.join(" + ")+" = "+o.total
+).join("<br>");
+}
+
+/* ================= NAV ================= */
+function go(p){
+
+document.querySelectorAll(".page").forEach(x=>{
+x.classList.remove("active");
+x.style.display="none";
+});
+
+document.getElementById(p).classList.add("active");
+document.getElementById(p).style.display="block";
+
+renderAll();
+}
+
+</script>
+
+</body>
+</html>
